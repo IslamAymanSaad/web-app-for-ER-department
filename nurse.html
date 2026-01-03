@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bed Details</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #container {
+            max-width: 600px;
+            margin: 50px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .info {
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .info span {
+            font-weight: bold;
+        }
+
+        #done-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        #done-btn:hover {
+            background-color: #45a049;
+        }
+
+        #message {
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <h2>Bed & Patient Details</h2>
+    <div class="info" id="bed-info">Loading bed info...</div>
+    <div class="info" id="patient-info"></div>
+    <button id="done-btn">Done</button>
+    <div id="message"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+    const supabaseClient = supabase.createClient(
+        "https://xkxcyimlqtsbsuvrakue.supabase.co",
+        "sb_publishable_6aU6EMUqEx0aA0yDlYQjhg_sxSubJe1"
+    );
+
+    const params = new URLSearchParams(window.location.search);
+    const scannedQrUrl = params.get('bed') || "https://hospital.com/bed/ER-BED-003";
+
+    let currentbed_id = null;
+
+    async function getPatientId(qrUrl) {
+        const { data, error } = await supabaseClient
+            .from('er_beds')
+            .select('bed_id,patient_id')
+            .eq('QR_URL', qrUrl)
+            .single();
+
+        if (error || !data) {
+            document.getElementById('bed-info').innerText = "❌ Bed not found";
+            console.error(error);
+            return null;
+        }
+        document.getElementById('bed-info').innerText = `Bed ID: ${data.bed_id}`;
+        return data.bed_id;
+    }
+
+  async function getPatientInfo(bed_id) {
+    // استدعاء البيانات من Supabase
+    const { data, error } = await supabaseClient
+        .from('updata')
+        .select('up_data, radiology, lab_test')
+        .eq('bed_id', bed_id)
+        .is('done', null);
+
+    // التحقق من وجود بيانات
+    if (!data || data.length === 0) {
+        document.getElementById('patient-info').innerText =
+            "This patient has no pending tests.";
+        return null;
+    }
+
+    // تجهيز النصوص
+    let sentences = [];
+
+    data.forEach(row => {
+        if (row.radiology) sentences.push("This patient needs radiology.");
+        if (row.lab_test) sentences.push("This patient needs lab tests.");
+        if (row.up_data) sentences.push(`Note: ${row.up_data}`);
+    });
+
+    // لو مفيش أي نصوص
+    if (sentences.length === 0) {
+        sentences.push("This patient has no pending tests.");
+    }
+
+    // عرض النصوص في الصفحة
+    document.getElementById('patient-info').innerText = sentences.join(' ');
+
+    return data; // ترجع كل البيانات لو احتجتها لاحقًا
+}
+
+
+    async function markDone(bed_id) {
+        const { data, error } = await supabaseClient
+            .from('updata')
+            .update({ done: true ,done_time: new Date().toISOString()})
+            .eq('bed_id', bed_id);
+            
+
+        if (error) {
+            document.getElementById('message').innerText = "❌ Failed to mark as done.";
+            console.error(error);
+            return;
+        }
+
+        document.getElementById('message').innerText = "✅ Patient marked as done!";
+        document.getElementById('done-btn').disabled = true;
+    }
+
+    // Load patient data
+    async function init() {
+        currentbed_id= await getPatientId(scannedQrUrl);
+        if (currentbed_id) {
+            await getPatientInfo(currentbed_id);
+        }
+    }
+
+    document.getElementById('done-btn').addEventListener('click', () => {
+        if (currentbed_id) markDone(currentbed_id);
+    });
+
+    init();
+</script>
+
+</body>
+</html>

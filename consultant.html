@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ER Bed Details</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Google Font -->
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+body {
+    font-family: 'Inter', Arial, sans-serif;
+    background: linear-gradient(135deg, #e3f2fd, #f9fbfd);
+    padding: 40px;
+}
+
+/* Card */
+#bed-info {
+    background: #ffffff;
+    padding: 40px;
+    border-radius: 18px;
+    max-width: 600px;
+    margin: auto;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+}
+
+/* Title */
+#bed-info h2 {
+    text-align: center;
+    margin-bottom: 30px;
+    color: #1976d2;
+}
+
+/* Info boxes */
+.info-box {
+    background: #f5f9ff;
+    padding: 16px 20px;
+    border-radius: 14px;
+    margin-bottom: 18px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+}
+
+/* Grid */
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    margin-top: 25px;
+}
+
+/* Badge boxes */
+.badge-box {
+    background: #f5f9ff;
+    padding: 16px;
+    border-radius: 14px;
+}
+
+/* Badges */
+.badge {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 8px 16px;
+    border-radius: 22px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.badge.blue {
+    background: #e3f2fd;
+    color: #1976d2;
+}
+
+.badge.red {
+    background: #ffebee;
+    color: #c62828;
+}
+
+/* Labels */
+label {
+    margin-top: 30px;
+    font-weight: 600;
+    font-size: 14px;
+    display: block;
+}
+
+/* Inputs */
+textarea {
+    width: 100%;
+    border-radius: 14px;
+    border: 1px solid #dce3ec;
+    padding: 14px;
+    font-size: 14px;
+    margin-top: 10px;
+    resize: vertical;
+}
+
+/* Button */
+button {
+    width: 100%;
+    background: linear-gradient(135deg, #1976d2, #42a5f5);
+    color: #fff;
+    border: none;
+    border-radius: 16px;
+    padding: 15px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 30px;
+}
+
+/* Status */
+#status {
+    text-align: center;
+    margin-top: 20px;
+    font-size: 14px;
+    font-weight: 600;
+}
+</style>
+
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+
+<div id="bed-info">
+    <h2>🛏 ER Bed Details</h2>
+
+    <div class="info-box">
+        <strong>Patient Name</strong>
+        <span id="p-name">-</span>
+    </div>
+
+    <div class="info-box">
+        <strong>Age</strong>
+        <span id="p-age">-</span>
+    </div>
+
+    <div class="info-box">
+        <strong>Chief Complaint</strong>
+        <span id="p-complain">-</span>
+    </div>
+
+    <div class="grid">
+        <div class="badge-box">
+            <strong>Mental Status</strong><br>
+            <span id="p-mental" class="badge blue">-</span>
+        </div>
+
+        <div class="badge-box">
+            <strong>Pain Level</strong><br>
+            <span id="p-pain" class="badge red">-</span>
+        </div>
+    </div>
+
+    <div class="info-box" style="margin-top:22px;">
+        <strong>Up Data</strong>
+        <span id="up-data">-</span>
+    </div>
+
+    <label>
+        Consultant Note
+        <textarea id="doctor-note" rows="5"
+          placeholder="Write consultant notes here..."></textarea>
+    </label>
+
+    <button onclick="saveConsultantNote()">📝 Save Consultant Note</button>
+
+    <!-- Radio Button for Time Out -->
+    <label style="margin-top:20px; display:block;">
+        <input type="radio" id="mark-time-out" name="timeOutAction">
+        Mark Time Out
+    </label>
+
+    <p id="status"></p>
+</div>
+
+<script>
+// ------------------- Supabase Setup -------------------
+const supabaseClient = supabase.createClient(
+  "https://xkxcyimlqtsbsuvrakue.supabase.co",
+  "sb_publishable_6aU6EMUqEx0aA0yDlYQjhg_sxSubJe1"
+);
+
+// ------------------- Globals -------------------
+let currentBedId = null;
+
+// ------------------- Extract QR URL -------------------
+const params = new URLSearchParams(window.location.search);
+const scannedQrUrl = params.get('bed') || "https://hospital.com/bed/ER-BED-003";
+
+// ------------------- Get Patient ID -------------------
+async function getPatientId(qrUrl) {
+    const { data, error } = await supabaseClient
+        .from('er_beds')
+        .select('bed_id, patient_id')
+        .eq('QR_URL', qrUrl)
+        .single();
+
+    if (error || !data) {
+        document.getElementById('status').innerText = "❌ Bed not found";
+        return null;
+    }
+
+    currentBedId = data.bed_id;
+    return data.patient_id;
+}
+
+// ------------------- Get Patient Info -------------------
+async function getPatientInfo(patientId) {
+    const { data, error } = await supabaseClient
+        .from('patient')
+        .select('patient_name, age, chief_complain, mental, pain')
+        .eq('patient_id', patientId)
+        .single();
+
+    if (error || !data) {
+        document.getElementById('status').innerText = "❌ Patient not found";
+        return;
+    }
+
+    document.getElementById('p-name').innerText = data.patient_name;
+    document.getElementById('p-age').innerText = data.age;
+    document.getElementById('p-complain').innerText = data.chief_complain;
+    document.getElementById('p-mental').innerText = data.mental;
+    document.getElementById('p-pain').innerText = data.pain;
+}
+
+// ------------------- Get Up Data -------------------
+async function getUpData(bedId) {
+    const { data, error } = await supabaseClient
+        .from('updata')
+        .select('up_data')
+        .eq('bed_id', bedId)
+        .single();
+
+    document.getElementById('up-data').innerText =
+        (error || !data) ? "No data" : data.up_data;
+}
+
+// ------------------- Save Consultant Note -------------------
+async function saveConsultantNote() {
+    const note = document.getElementById('doctor-note').value;
+
+    const { error } = await supabaseClient
+        .from('in_out_time')
+        .update({
+            consultant_note: note,
+            time_out: new Date().toISOString()
+        })
+        .eq('id_bed', currentBedId);
+
+    document.getElementById('status').innerText =
+        error ? "❌ Failed to save note" : "✅ Consultant note saved";
+}
+
+// ------------------- Mark Time Out via Radio -------------------
+document.getElementById('mark-time-out').addEventListener('change', async function() {
+    if (this.checked) {
+        const { error } = await supabaseClient
+            .from('in_out_time')
+            .update({
+                time_out: new Date().toISOString()
+            })
+            .eq('id_bed', currentBedId);
+
+        document.getElementById('status').innerText =
+            error ? "❌ Failed to mark time out" : "✅ Time out updated";
+    }
+});
+
+// ------------------- Init -------------------
+(async function initPage() {
+    const patientId = await getPatientId(scannedQrUrl);
+    if (!patientId) return;
+
+    await getPatientInfo(patientId);
+    await getUpData(currentBedId);
+})();
+</script>
+
+</body>
+</html>

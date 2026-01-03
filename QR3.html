@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Patient to Waiting List</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f0f2f5;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      background-color: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      padding: 30px 40px;
+      max-width: 600px;
+      width: 100%;
+    }
+    h2 { text-align: center; color: #333; margin-bottom: 25px; }
+    form label { display: block; margin-top: 15px; font-weight: 500; color: #555; }
+    form input, form select, form textarea {
+      width: 100%; padding: 10px 12px; margin-top: 5px; border: 1px solid #ccc;
+      border-radius: 6px; font-size: 14px; transition: all 0.2s ease-in-out;
+    }
+    form input:focus, form select:focus, form textarea:focus {
+      border-color: #007bff; box-shadow: 0 0 5px rgba(0,123,255,0.3); outline: none;
+    }
+    button {
+      margin-top: 20px; padding: 12px 25px; font-size: 16px; color: #fff;
+      background-color: #007bff; border: none; border-radius: 8px; cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    button:hover { background-color: #0056b3; }
+    #message { margin-top: 20px; text-align: center; font-weight: 500; }
+    .success { color: green; }
+    .error { color: red; }
+    @media (max-width: 600px) { .card { padding: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Add Patient to Waiting List</h2>
+    <form id="waitingForm">
+      <label>Patient Name: <input type="text" name="patient_name" required></label>
+      <label>Sex:
+        <select name="sex" required>
+          <option value="0">Male</option>
+          <option value="1">Female</option>
+        </select>
+      </label>
+      <label>Age: <input type="number" name="age" required></label>
+      <label>Arrival Mode: <input type="number" name="arrival_mode"></label>
+      <label>Injury: <input type="number" name="injury"></label>
+      <label>Chief Complain: <textarea name="chief_complain"></textarea></label>
+      <label>Mental Status: <input type="number" name="mental"></label>
+      <label>Pain: <input type="number" name="pain"></label>
+      <label>NRS Pain: <input type="number" name="nrs_pain"></label>
+      <label>SBP: <input type="number" name="sbp"></label>
+      <label>DBP: <input type="number" name="dbp"></label>
+      <label>HR: <input type="number" name="hr"></label>
+      <label>RR: <input type="number" name="rr"></label>
+      <label>BT: <input type="number" step="0.1" name="bt"></label>
+      <label>KTAS: <input type="number" name="ktas"></label>
+      <label>Doctor ID: <input type="number" name="doctor_id"></label>
+      <button type="submit">Add Patient</button>
+    </form>
+    <p id="message"></p>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+
+    const supabaseClient = createClient(
+      "https://xkxcyimlqtsbsuvrakue.supabase.co",
+      "sb_publishable_6aU6EMUqEx0aA0yDlYQjhg_sxSubJe1"
+    );
+
+    const form = document.getElementById('waitingForm');
+    const message = document.getElementById('message');
+
+   
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const data = {
+            time: new Date().toISOString() // current timestamp automatically
+      };
+
+      formData.forEach((value, key) => {
+        if(['sex','age','arrival_mode','injury','mental','pain','nrs_pain','sbp','dbp','hr','rr','ktas','doctor_id'].includes(key)) {
+          data[key] = Number(value);
+        } else if(key === 'bt') {
+          data[key] = parseFloat(value);
+        } else {
+          data[key] = value;
+        }
+      });
+
+      const { error } = await supabaseClient.from('waiting_list').insert([data]);
+
+      if(error){
+        message.textContent = 'Error: ' + error.message;
+        message.className = 'error';
+      } else {
+        message.textContent = 'Patient added successfully! ';
+        message.className = 'success';
+        form.reset();
+      }
+    });
+  </script>
+</body>
+</html>

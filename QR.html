@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">    
+<meta charset="UTF-8">
+<title>ER QR Scanner</title>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    height: 100vh;
+    background: linear-gradient(135deg, #1e90ff, #48c6ef);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: Arial, sans-serif;
+}
+
+.scanner-box {
+    background: white;
+    width: 380px;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    text-align: center;
+}
+
+#reader {
+    width: 100%;
+    min-height: 280px;
+    border: 2px dashed #1e90ff;
+    border-radius: 10px;
+    margin-top: 10px;
+}
+
+h2 {
+    color: #1e90ff;
+}
+
+#result {
+    margin-top: 15px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="scanner-box">
+    <h2>Emergency Department</h2>
+    <p>Scan Bed QR Code</p>
+
+    <div id="reader"></div>
+
+    <p id="result"></p>
+</div>
+
+<script>
+   
+// ================= QR Validation Function =================
+function isValidBedQR(qrText) {
+    // مثال: https://hospital.com/bed/ER-BED-003
+    const bedPattern = /^https:\/\/hospital\.com\/bed\/ER-BED-\d{3}$/;
+    return bedPattern.test(qrText);
+}
+
+// ================= On Scan Success =================
+let html5QrCode;
+function onScanSuccess(decodedText) {
+
+    const result = document.getElementById("result");
+
+    // تحقق من QR
+    
+    if (!isValidBedQR(decodedText)) {
+        result.style.color = "red";
+        result.innerText = "❌ Invalid QR Code (Not a hospital bed)";
+        return;
+    }
+
+    // QR صحيح
+    result.style.color = "green";
+    result.innerText = "✅ Valid Bed QR Detected";
+
+    // إيقاف الكاميرا قبل التحويل
+    
+        window.location.href =`QR_result.html?bed=${encodeURIComponent(decodedText)}`;
+  
+}
+
+// ================= Start Camera =================
+/*const html5QrCode = new Html5Qrcode("reader");
+
+Html5Qrcode.getCameras()
+.then(cameras => {
+    if (cameras && cameras.length > 0) {
+        html5QrCode.start(
+            cameras[0].id,
+            {
+                fps: 10,
+                qrbox: 250
+            },
+            onScanSuccess
+        );
+    } else {
+        alert("❌ No camera found");
+    }
+})
+.catch(err => {
+    alert("Camera error: " + err);
+});*/
+function startScanner() {
+    const html5QrCode = new Html5Qrcode("reader");
+
+    Html5Qrcode.getCameras().then(cameras => {
+        if (cameras && cameras.length) {
+            // حاول إيجاد الكاميرا الخلفية
+            let backCamera = cameras.find(camera =>
+                (camera.facingMode && camera.facingMode === "environment") ||
+                (camera.label && camera.label.toLowerCase().includes("back"))
+            );
+
+            let selectedCamera;
+
+            if (backCamera) {
+                selectedCamera = backCamera;
+            } else {
+                // لا توجد خلفية، استخدم الأمامية كخيار بديل
+                selectedCamera = cameras.find(camera =>
+                    (camera.facingMode && camera.facingMode === "user") ||
+                    (camera.label && camera.label.toLowerCase().includes("front"))
+                ) || cameras[0]; // إذا لم نجد شيء، استخدم أول كاميرا
+            }
+
+            // بدء المسح مع ربط وظيفة onScanSuccess
+            html5QrCode.start(
+                { deviceId: { exact: selectedCamera.id } },
+                {
+                    fps: 10,
+                    qrbox: 250
+                },
+                onScanSuccess, // <-- استخدم هنا الدالة للتحقق من QR
+                errorMessage => {
+                    console.warn(errorMessage);
+                }
+            ).catch(err => {
+                console.error("Failed to start scanner:", err);
+            });
+           
+            
+        } 
+        else {
+            console.error("No cameras found.");
+        }
+    }).catch(err => console.error("Camera error:", err));
+}
+
+// ابدأ الماسح عند تحميل الصفحة
+window.addEventListener("load", startScanner);
+
+
+
+
+</script>
+
+</body>
+</html>
